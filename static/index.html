@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EntroMask — Task-Agnostic Continual Learning Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #0b0f19; color: #e2e8f0; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-card {
+      background: rgba(17, 24, 39, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      backdrop-filter: blur(12px);
+    }
+    .glow-cyan { box-shadow: 0 0 24px rgba(14, 165, 233, 0.15); }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sky-500 selection:text-white">
+
+  <!-- Top Navigation Bar -->
+  <header class="border-b border-slate-800/80 bg-slate-950/70 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center font-bold text-slate-950 text-lg shadow-lg">
+          EM
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-bold tracking-tight text-white">EntroMask</h1>
+            <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30 mono">v1.1.0</span>
+          </div>
+          <p class="text-xs text-slate-400">Task-Free Continual Learning via Uncertainty-Based Dynamic Subnetwork Allocation</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div id="health-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs mono">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="health-text">Connecting...</span>
+        </div>
+        <a href="/docs" target="_blank" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition">
+          Swagger API ↗
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-8 space-y-8">
+
+    <!-- KPI Telemetry Strip -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div class="glass-card rounded-2xl p-5 glow-cyan">
+        <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Active Subnetworks</p>
+        <div class="mt-2 flex items-baseline justify-between">
+          <h2 id="kpi-subnetworks" class="text-3xl font-bold text-white mono">9</h2>
+          <span class="text-xs text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">0 Task IDs Used</span>
+        </div>
+        <p class="mt-2 text-xs text-slate-400">Discovered autonomously via Shannon entropy</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5">
+        <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Drift Detection Recall</p>
+        <div class="mt-2 flex items-baseline justify-between">
+          <h2 class="text-3xl font-bold text-sky-400 mono">100.0%</h2>
+          <span class="text-xs text-sky-300 bg-sky-500/10 px-2 py-0.5 rounded-md">9/9 Shifts • 0 FP</span>
+        </div>
+        <p class="mt-2 text-xs text-slate-400">Mean detection delay: <span class="text-slate-200 mono">2.00 batches</span></p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5">
+        <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Catastrophic Forgetting</p>
+        <div class="mt-2 flex items-baseline justify-between">
+          <h2 class="text-3xl font-bold text-emerald-400 mono">0.00%</h2>
+          <span class="text-xs text-slate-300 bg-slate-800 px-2 py-0.5 rounded-md">vs 52.33% Naive</span>
+        </div>
+        <p class="mt-2 text-xs text-slate-400">Protected by gradient masking (∇L ⊙ M_k)</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5">
+        <p class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Inference Latency (P50)</p>
+        <div class="mt-2 flex items-baseline justify-between">
+          <h2 id="kpi-latency" class="text-3xl font-bold text-indigo-400 mono">4.40 ms</h2>
+          <span class="text-xs text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded-md">227.2 imgs/s</span>
+        </div>
+        <p class="mt-2 text-xs text-slate-400">Low-entropy multi-mask routing</p>
+      </div>
+    </section>
+
+    <!-- Main Interactive Workspace -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Task-Free Low-Entropy Inference Router -->
+      <div class="lg:col-span-7 glass-card rounded-2xl p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-semibold text-white">Task-ID-Free Inference Router</h3>
+            <p class="text-xs text-slate-400">Upload a real PNG/JPG image or select a stream preset; routes via minimum normalized entropy.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Real Image File Input -->
+            <input type="file" id="image-upload" accept="image/png, image/jpeg, image/webp" class="hidden" onchange="handleImageUpload(event)" />
+            <label for="image-upload" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-medium text-sky-300 cursor-pointer transition">
+              Upload PNG/JPG
+            </label>
+
+            <select id="preset-select" onchange="onPresetChange()" class="bg-slate-900 border border-slate-700 text-xs rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-sky-500">
+              <option value="0">Stream Sample A (Early)</option>
+              <option value="3">Stream Sample B (Mid-Stream)</option>
+              <option value="7">Stream Sample C (Late)</option>
+              <option value="random">Random Noise / Unseen Shift</option>
+              <option value="custom" id="custom-option" disabled>Uploaded Custom Image</option>
+            </select>
+
+            <button onclick="runLiveInference()" id="predict-btn" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition shadow-md cursor-pointer">
+              Route & Predict
+            </button>
+          </div>
+        </div>
+
+        <!-- Visual Input Preview + Routing Output -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center bg-slate-900/70 border border-slate-800 rounded-xl p-4">
+          <div class="flex flex-col items-center justify-center">
+            <canvas id="cifar-canvas" width="96" height="96" class="rounded-lg border border-slate-700 shadow-inner bg-slate-950"></canvas>
+            <span id="input-source-label" class="mt-2 text-[11px] text-slate-400 mono">32×32×3 Stream Tensor</span>
+          </div>
+
+          <div class="sm:col-span-2 space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-slate-950/80 p-3 rounded-lg border border-slate-800">
+                <p class="text-[11px] text-slate-400">Selected Expert Subnetwork</p>
+                <p id="res-subnetwork" class="text-lg font-bold text-sky-400 mono mt-0.5">—</p>
+              </div>
+              <div class="bg-slate-950/80 p-3 rounded-lg border border-slate-800">
+                <p class="text-[11px] text-slate-400">Predicted Class ID</p>
+                <p id="res-class" class="text-lg font-bold text-emerald-400 mono mt-0.5">—</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-slate-950/60 p-2 rounded-lg border border-slate-800/80">
+                <p class="text-[10px] text-slate-400">Min Entropy H(p)</p>
+                <p id="res-entropy" class="text-xs font-semibold text-white mono mt-0.5">—</p>
+              </div>
+              <div class="bg-slate-950/60 p-2 rounded-lg border border-slate-800/80">
+                <p class="text-[10px] text-slate-400">Confidence</p>
+                <p id="res-conf" class="text-xs font-semibold text-white mono mt-0.5">—</p>
+              </div>
+              <div class="bg-slate-950/60 p-2 rounded-lg border border-slate-800/80">
+                <p class="text-[10px] text-slate-400">Route Latency</p>
+                <p id="res-latency" class="text-xs font-semibold text-indigo-300 mono mt-0.5">—</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live API JSON Inspector -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-medium text-slate-400">Live <code class="text-sky-400">POST /predict</code> Response Payload</span>
+            <span id="api-status-tag" class="text-[11px] text-slate-500 mono">Ready</span>
+          </div>
+          <pre id="json-output" class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs text-emerald-300 mono overflow-x-auto max-h-40">{ "hint": "Upload a PNG/JPG or click 'Route & Predict' to execute task-agnostic subnetwork inference." }</pre>
+        </div>
+      </div>
+
+      <!-- Capacity Exhaustion Guardrail Panel -->
+      <div class="lg:col-span-5 glass-card rounded-2xl p-6 flex flex-col justify-between space-y-5">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-lg font-semibold text-white">Capacity Exhaustion Guardrail</h3>
+            <span class="px-2 py-0.5 text-[11px] rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 mono">Threshold: 15% Free</span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Monitors free <code class="text-slate-200">ResNet-18</code> parameter headroom (<span class="mono">11,159,232</span> params). Automatically reclaims low-magnitude redundancy before saturation.
+          </p>
+        </div>
+
+        <!-- Capacity Progress Bar -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-400">Allocated Parameters</span>
+            <span id="cap-util-text" class="font-bold text-white mono">90.00% Used (10.00% Free)</span>
+          </div>
+          <div class="w-full h-4 bg-slate-950 rounded-full overflow-hidden border border-slate-800 p-0.5">
+            <div id="cap-bar" class="h-full rounded-full bg-gradient-to-r from-sky-500 via-indigo-500 to-amber-500 transition-all duration-500" style="width: 90%;"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-400 mono">
+            <span>Used: <strong id="cap-used" class="text-slate-200">10,043,217</strong></span>
+            <span>Guardrail Events: <strong id="cap-events" class="text-sky-400">0</strong></span>
+          </div>
+        </div>
+
+        <div id="guardrail-alert" class="hidden rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 text-xs text-emerald-300"></div>
+
+        <button onclick="triggerGuardrail()" id="guardrail-btn" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition shadow-lg cursor-pointer">
+          Run Capacity Guardrail Check (POST /capacity/guardrail-check)
+        </button>
+      </div>
+    </section>
+
+    <!-- Bottom Section: Benchmark Chart & Architecture Comparison -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-6 glass-card rounded-2xl p-6">
+        <h3 class="text-base font-semibold text-white mb-1">Split-CIFAR-100 Accuracy Comparison</h3>
+        <p class="text-xs text-slate-400 mb-4">Comparing Naive Sequential, EntroMask Task-Agnostic Routing, Standalone Masks, and Oracle Upper Bound.</p>
+        <div class="h-60">
+          <canvas id="benchmarkChart"></canvas>
+        </div>
+      </div>
+
+      <div class="lg:col-span-6 glass-card rounded-2xl p-6 flex flex-col justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-white mb-1">Experimental Validation Matrix</h3>
+          <p class="text-xs text-slate-400 mb-4">End-to-end empirical results across all 4 engineering phases.</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400">
+                  <th class="py-2 pr-3">Method / Phase</th>
+                  <th class="py-2 px-2">Task IDs?</th>
+                  <th class="py-2 px-2">Avg ACC</th>
+                  <th class="py-2 px-2">Forgetting</th>
+                  <th class="py-2 pl-2">Utilization</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60 mono text-[11px]">
+                <tr>
+                  <td class="py-2.5 pr-3 font-sans text-slate-300">Phase 1: Naive Sequential</td>
+                  <td class="py-2.5 px-2 text-amber-400">Yes</td>
+                  <td class="py-2.5 px-2 text-rose-400">4.38%</td>
+                  <td class="py-2.5 px-2 text-rose-400">52.33%</td>
+                  <td class="py-2.5 pl-2">100% (overwritten)</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-sans text-slate-300">Phase 1: Oracle Subnetworks</td>
+                  <td class="py-2.5 px-2 text-amber-400">Yes</td>
+                  <td class="py-2.5 px-2 text-emerald-400">79.07%</td>
+                  <td class="py-2.5 px-2 text-emerald-400">0.00%</td>
+                  <td class="py-2.5 pl-2">100% (10×10%)</td>
+                </tr>
+                <tr class="bg-sky-500/5">
+                  <td class="py-2.5 pr-3 font-sans font-semibold text-sky-300">Phase 3: EntroMask (Task-Free)</td>
+                  <td class="py-2.5 px-2 text-emerald-400 font-bold">No</td>
+                  <td class="py-2.5 px-2 text-sky-300">43.31% / 13.48%</td>
+                  <td class="py-2.5 px-2 text-emerald-400">0.00%</td>
+                  <td class="py-2.5 pl-2">90% – 100%</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-sans text-slate-300">Phase 4: Guardrail Reclaimed</td>
+                  <td class="py-2.5 px-2 text-emerald-400 font-bold">No</td>
+                  <td class="py-2.5 px-2 text-indigo-300">Live API</td>
+                  <td class="py-2.5 px-2 text-emerald-400">0.00%</td>
+                  <td class="py-2.5 pl-2">72.0% (28% free)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-4">
+          Backbone: Modified ResNet-18 (3×3 conv1, no maxpool) • Dataset: 10-Task Split-CIFAR-100
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let customUploadedPixels = null;
+    let customFileName = "";
+
+    // CIFAR-100 channel normalization constants
+    const CIFAR_MEAN = [0.5071, 0.4867, 0.4408];
+    const CIFAR_STD = [0.2675, 0.2565, 0.2761];
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      customFileName = file.name;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          // Downsample uploaded image to 32x32 on an offscreen canvas
+          const offscreen = document.createElement('canvas');
+          offscreen.width = 32;
+          offscreen.height = 32;
+          const offCtx = offscreen.getContext('2d');
+          offCtx.drawImage(img, 0, 0, 32, 32);
+
+          // Draw crisp pixelated 32x32 preview onto main 96x96 canvas
+          const canvas = document.getElementById('cifar-canvas');
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.clearRect(0, 0, 96, 96);
+          ctx.drawImage(offscreen, 0, 0, 96, 96);
+
+          // Extract CHW normalized 3072-float vector
+          const imgData = offCtx.getImageData(0, 0, 32, 32).data;
+          const pixels = new Array(3072);
+          for (let i = 0; i < 1024; i++) {
+            const pIdx = i * 4;
+            const r = (imgData[pIdx] / 255.0 - CIFAR_MEAN[0]) / CIFAR_STD[0];
+            const g = (imgData[pIdx + 1] / 255.0 - CIFAR_MEAN[1]) / CIFAR_STD[1];
+            const b = (imgData[pIdx + 2] / 255.0 - CIFAR_MEAN[2]) / CIFAR_STD[2];
+            pixels[i] = r;
+            pixels[1024 + i] = g;
+            pixels[2048 + i] = b;
+          }
+
+          customUploadedPixels = pixels;
+          const customOpt = document.getElementById('custom-option');
+          customOpt.disabled = false;
+          customOpt.textContent = `Uploaded: ${customFileName.slice(0, 18)}`;
+          document.getElementById('preset-select').value = 'custom';
+          document.getElementById('input-source-label').textContent = `32×32 • ${customFileName.slice(0, 16)}`;
+
+          // Automatically route the uploaded image right away
+          runLiveInference();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function onPresetChange() {
+      const val = document.getElementById('preset-select').value;
+      if (val !== 'custom') {
+        generateSamplePixels(val);
+        document.getElementById('input-source-label').textContent = '32×32×3 Stream Tensor';
+      }
+    }
+
+    function generateSamplePixels(seedMode) {
+      const pixels = new Array(3072);
+      const canvas = document.getElementById('cifar-canvas');
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(32, 32);
+
+      const baseShift = seedMode === 'random' ? 99 : parseInt(seedMode, 10);
+      for (let y = 0; y < 32; y++) {
+        for (let x = 0; x < 32; x++) {
+          const idx = y * 32 + x;
+          let r, g, b;
+          if (seedMode === 'random') {
+            r = Math.random(); g = Math.random(); b = Math.random();
+          } else {
+            r = 0.5 + 0.45 * Math.sin((x + baseShift * 3) * 0.25);
+            g = 0.5 + 0.45 * Math.cos((y + baseShift * 5) * 0.25);
+            b = 0.5 + 0.45 * Math.sin((x + y + baseShift) * 0.2);
+          }
+          pixels[idx] = (r - CIFAR_MEAN[0]) / CIFAR_STD[0];
+          pixels[1024 + idx] = (g - CIFAR_MEAN[1]) / CIFAR_STD[1];
+          pixels[2048 + idx] = (b - CIFAR_MEAN[2]) / CIFAR_STD[2];
+
+          const pIdx = idx * 4;
+          imgData.data[pIdx] = Math.floor(r * 255);
+          imgData.data[pIdx + 1] = Math.floor(g * 255);
+          imgData.data[pIdx + 2] = Math.floor(b * 255);
+          imgData.data[pIdx + 3] = 255;
+        }
+      }
+      const offscreen = document.createElement('canvas');
+      offscreen.width = 32; offscreen.height = 32;
+      offscreen.getContext('2d').putImageData(imgData, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, 96, 96);
+      ctx.drawImage(offscreen, 0, 0, 96, 96);
+      return pixels;
+    }
+
+    async function refreshStatusAndMetrics() {
+      try {
+        const [healthRes, metricsRes] = await Promise.all([
+          fetch('/health').then(r => r.json()),
+          fetch('/metrics').then(r => r.json())
+        ]);
+        document.getElementById('health-text').textContent = `ONLINE • ${healthRes.engine_mode}`;
+        updateCapacityUI(metricsRes.capacity);
+
+        const benchP50 = metricsRes.saved_benchmark_latency_ms?.p50 || metricsRes.live_latency_ms_per_sample?.p50 || 4.40;
+        if (benchP50 > 0) {
+          document.getElementById('kpi-latency').textContent = `${Number(benchP50).toFixed(2)} ms`;
+        }
+      } catch (err) {
+        document.getElementById('health-text').textContent = 'OFFLINE';
+      }
+    }
+
+    function updateCapacityUI(cap) {
+      if (!cap) return;
+      const util = cap.utilization_pct;
+      const freePct = (cap.free_capacity_ratio * 100).toFixed(2);
+      document.getElementById('kpi-subnetworks').textContent = cap.num_active_subnetworks;
+      document.getElementById('cap-util-text').textContent = `${util}% Used (${freePct}% Free)`;
+      document.getElementById('cap-bar').style.width = `${Math.min(util, 100)}%`;
+      document.getElementById('cap-used').textContent = Number(cap.used_params).toLocaleString();
+      document.getElementById('cap-events').textContent = cap.expansion_events;
+    }
+
+    async function runLiveInference() {
+      const preset = document.getElementById('preset-select').value;
+      const pixels = (preset === 'custom' && customUploadedPixels)
+        ? customUploadedPixels
+        : generateSamplePixels(preset);
+
+      document.getElementById('api-status-tag').textContent = 'Routing...';
+
+      const res = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ batch_pixels: [pixels] })
+      });
+      const data = await res.json();
+
+      document.getElementById('res-subnetwork').textContent = `Subnetwork #${data.routed_subnetworks[0]}`;
+      document.getElementById('res-class').textContent = `Class ${data.predictions[0]}`;
+      document.getElementById('res-entropy').textContent = data.normalized_entropies[0];
+      document.getElementById('res-conf').textContent = `${(data.confidences[0] * 100).toFixed(1)}%`;
+      document.getElementById('res-latency').textContent = `${data.per_sample_latency_ms} ms`;
+      document.getElementById('json-output').textContent = JSON.stringify(data, null, 2);
+      document.getElementById('api-status-tag').textContent = '200 OK';
+    }
+
+    async function triggerGuardrail() {
+      const res = await fetch('/capacity/guardrail-check', { method: 'POST' });
+      const data = await res.json();
+      updateCapacityUI(data.capacity);
+
+      const alertBox = document.getElementById('guardrail-alert');
+      alertBox.classList.remove('hidden');
+      if (data.guardrail_triggered) {
+        alertBox.innerHTML = `<strong>Guardrail Triggered!</strong> Free capacity was ${(data.event.trigger_free_ratio * 100).toFixed(1)}% (&lt;15%). Reclaimed <strong>${Number(data.event.reclaimed_parameters).toLocaleString()}</strong> low-magnitude parameters; new free capacity is <strong>${(data.event.new_free_ratio * 100).toFixed(1)}%</strong>.`;
+      } else {
+        alertBox.innerHTML = `<strong>Healthy Headroom:</strong> Free capacity is currently ${(data.capacity.free_capacity_ratio * 100).toFixed(1)}% (above 15% threshold). No reclamation needed.`;
+      }
+    }
+
+    const ctxChart = document.getElementById('benchmarkChart').getContext('2d');
+    new Chart(ctxChart, {
+      type: 'bar',
+      data: {
+        labels: ['Naive Sequential', 'EntroMask (Routed)', 'EntroMask (Standalone)', 'Oracle Subnetworks'],
+        datasets: [{
+          label: 'Average Accuracy (%)',
+          data: [4.38, 13.48, 43.31, 79.07],
+          backgroundColor: [
+            'rgba(244, 63, 94, 0.75)',
+            'rgba(56, 189, 248, 0.85)',
+            'rgba(99, 102, 241, 0.85)',
+            'rgba(16, 185, 129, 0.8)'
+          ],
+          borderRadius: 8,
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: {
+            beginAtZero: true,
+            max: 90,
+            grid: { color: 'rgba(148, 163, 184, 0.1)' },
+            ticks: { color: '#94a3b8', font: { size: 11 } }
+          },
+          x: {
+            grid: { display: false },
+            ticks: { color: '#cbd5e1', font: { size: 11 } }
+          }
+        }
+      }
+    });
+
+    generateSamplePixels('0');
+    refreshStatusAndMetrics();
+  </script>
+</body>
+</html>
