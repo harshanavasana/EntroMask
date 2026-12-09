@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OrthoLoRA-Proto // Live Continual Learning Engine</title>
+  <style>
+    :root {
+      --bg: #090d12;
+      --panel: #111722;
+      --panel-alt: #0d131c;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --purple: #a855f7;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 22px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1260px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 20px;
+    }
+    .title { font-family: var(--mono); font-size: 1.2rem; font-weight: 700; color: var(--accent); }
+    .subtitle { color: var(--muted); font-size: 0.84rem; margin-top: 3px; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+    .badge {
+      font-family: var(--mono); font-size: 0.76rem; padding: 6px 12px;
+      border-radius: 6px; background: rgba(34, 197, 94, 0.12); color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px;
+    }
+    .kpi-label { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-family: var(--mono); font-size: 1.7rem; font-weight: 700; margin: 5px 0; transition: color 0.3s; }
+    .kpi-sub { font-size: 0.78rem; color: var(--muted); font-family: var(--mono); }
+
+    /* Animated 4-Stage Pipeline Explainer */
+    .pipeline-card { margin-bottom: 20px; }
+    .pipeline-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px; margin-top: 12px;
+    }
+    .stage-box {
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; transition: all 0.3s ease; position: relative;
+    }
+    .stage-box.active {
+      border-color: var(--accent); box-shadow: 0 0 16px rgba(56, 189, 248, 0.15);
+    }
+    .stage-box.alert {
+      border-color: var(--red); box-shadow: 0 0 16px rgba(239, 68, 68, 0.2);
+    }
+    .stage-num { font-family: var(--mono); font-size: 0.7rem; color: var(--accent); font-weight: 700; }
+    .stage-title { font-weight: 600; font-size: 0.9rem; margin: 3px 0; }
+    .stage-desc { font-size: 0.78rem; color: var(--muted); }
+    .stage-metric {
+      margin-top: 8px; font-family: var(--mono); font-size: 0.75rem;
+      padding: 4px 8px; background: #070a0f; border-radius: 4px; color: #cbd5e1;
+    }
+
+    .main-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; }
+    @media (max-width: 960px) { .main-grid { grid-template-columns: 1fr; } }
+    h2 { font-family: var(--mono); font-size: 0.88rem; margin-bottom: 12px; color: var(--accent); letter-spacing: 0.3px; }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .btn {
+      font-family: var(--mono); font-size: 0.78rem; padding: 8px 13px; border-radius: 6px;
+      border: 1px solid var(--border); background: #1e293b; color: var(--text); cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-amber:hover { border-color: var(--amber); color: var(--amber); }
+
+    .dropzone {
+      border: 1.5px dashed #334155; border-radius: 8px; padding: 18px; text-align: center;
+      cursor: pointer; transition: border-color 0.2s, background 0.2s; margin-bottom: 12px;
+    }
+    .dropzone:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.05); }
+
+    .explain-banner {
+      background: rgba(56, 189, 248, 0.08); border-left: 3px solid var(--accent);
+      padding: 12px; border-radius: 6px; font-size: 0.84rem; margin: 12px 0; color: #e2e8f0;
+    }
+    .explain-banner.ood {
+      background: rgba(239, 68, 68, 0.1); border-left-color: var(--red);
+    }
+
+    .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-family: var(--mono); font-size: 0.78rem; }
+    .bar-label { width: 135px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-track { flex: 1; height: 11px; background: #1a2330; border-radius: 6px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); border-radius: 6px; transition: width 0.35s ease; }
+    .bar-num { width: 58px; text-align: right; }
+
+    /* Adapter Activation Grid */
+    .adapter-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 16px; }
+    .adapter-cell {
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px;
+      padding: 8px; text-align: center; font-family: var(--mono); transition: all 0.25s;
+    }
+    .adapter-cell.fired { border-color: var(--green); background: rgba(34, 197, 94, 0.12); }
+    .adapter-cell.candidate { border-color: var(--amber); }
+
+    .log-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.75rem; }
+    .log-table th, .log-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+    .log-table th { color: var(--muted); }
+    .pill-ok { color: var(--green); }
+    .pill-ood { color: var(--red); font-weight: 700; }
+    .preview-box { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+    #previewImg { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="title">&gt; OrthoLoRA-Proto // Live Continual Learning Telemetry</div>
+        <div class="subtitle">Interactive Boundary-Free Inference, Drift Detection &amp; Orthogonal Adapter Routing</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn" onclick="resetStats()">Reset Live Counters</button>
+        <div class="badge" id="deviceBadge">CONNECTING...</div>
+      </div>
+    </header>
+
+    <!-- LIVE DYNAMIC KPIs -->
+    <div class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">Live Session Queries</div>
+        <div class="kpi-val" id="liveTotal">0</div>
+        <div class="kpi-sub" id="liveSplit">0 In-Dist | 0 Shift Alerts</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Live Rolling Latency</div>
+        <div class="kpi-val" id="liveLat">-- ms</div>
+        <div class="kpi-sub" id="liveDevice">Real-time per-request timing</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Active Knowledge Base</div>
+        <div class="kpi-val">100 Classes</div>
+        <div class="kpi-sub">10 Frozen LoRA Adapters (0% Forgetting)</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Drift Gate Threshold (tau_D)</div>
+        <div class="kpi-val" id="liveTau">0.4833</div>
+        <div class="kpi-sub">Auto-triggers new adapter if exceeded</div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE 4-STAGE PIPELINE EXPLAINER -->
+    <div class="card pipeline-card">
+      <h2>// HOW IT WORKS: LIVE 4-STAGE BOUNDARY-FREE PIPELINE TRACE</h2>
+      <div class="pipeline-grid">
+        <div class="stage-box" id="stage1">
+          <div class="stage-num">STAGE 01 // BASE ENCODER</div>
+          <div class="stage-title">Frozen ViT-Tiny Backbone</div>
+          <div class="stage-desc">Extracts a universal 192-D visual embedding without altering core weights.</div>
+          <div class="stage-metric" id="s1Metric">Waiting for image...</div>
+        </div>
+        <div class="stage-box" id="stage2">
+          <div class="stage-num">STAGE 02 // DRIFT DETECTOR</div>
+          <div class="stage-title">Mahalanobis OOD Gate</div>
+          <div class="stage-desc">Measures distance to known classes. Spikes above tau_D signal a new task!</div>
+          <div class="stage-metric" id="s2Metric">Dist: -- vs tau_D: 0.4833</div>
+        </div>
+        <div class="stage-box" id="stage3">
+          <div class="stage-num">STAGE 03 // TASK-FREE ROUTER</div>
+          <div class="stage-title">Top-3 Hybrid Selector</div>
+          <div class="stage-desc">Picks the 3 most relevant LoRA experts without needing any Task ID label.</div>
+          <div class="stage-metric" id="s3Metric">Candidates: [--, --, --]</div>
+        </div>
+        <div class="stage-box" id="stage4">
+          <div class="stage-num">STAGE 04 // ORTHOGONAL LORA</div>
+          <div class="stage-title">Zero-Forgetting Classification</div>
+          <div class="stage-desc">Scores isolated rank-8 subspace adapters to output the final class &amp; confidence.</div>
+          <div class="stage-metric" id="s4Metric">Winner: --</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- LEFT: INTERACTIVE SANDBOX & TOP-5 BREAKDOWN -->
+      <div class="card">
+        <h2>// INTERACTIVE TEST &amp; STREAM SIMULATOR</h2>
+        <div class="dropzone" onclick="document.getElementById('fileInput').click()">
+          <div>Drop any image (.png / .jpg) or <strong>click to upload</strong></div>
+          <div style="font-size: 0.76rem; color: var(--muted); margin-top: 4px;">
+            Watch all 4 stages trace the prediction live above
+          </div>
+          <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleUpload(this.files[0])" />
+        </div>
+
+        <div class="btn-row">
+          <button class="btn" onclick="runProbe('in_dist')">Simulate Live Image Stream</button>
+          <button class="btn btn-amber" onclick="runProbe('ood_shift')">Simulate Unseen Domain Shift (OOD)</button>
+          <button class="btn" onclick="runBurstStream()">Run 6-Step Continuous Stream</button>
+        </div>
+
+        <div class="preview-box">
+          <img id="previewImg" alt="input preview" />
+          <div id="explainBanner" class="explain-banner" style="flex:1; margin:0;">
+            Upload an image or click a simulation button to see how OrthoLoRA-Proto routes without Task IDs.
+          </div>
+        </div>
+
+        <h2 style="margin-top: 16px;">// TOP-5 PREDICTED CLASSES (CONFIDENCE DISTRIBUTION)</h2>
+        <div id="top5Bars">
+          <div style="font-size: 0.8rem; color: var(--muted); font-family: var(--mono);">
+            No prediction run yet in this session.
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: LIVE ADAPTER HEATMAP & REAL-TIME STREAM LOG -->
+      <div class="card">
+        <h2>// LIVE ORTHOGONAL LORA ADAPTER ACTIVATION MAP (K = 0..9)</h2>
+        <div class="adapter-grid" id="adapterGrid"></div>
+
+        <h2>// REAL-TIME INFERENCE &amp; SHIFT DETECTION STREAM LOG</h2>
+        <table class="log-table">
+          <thead>
+            <tr><th>#</th><th>Input Source</th><th>Result / Decision</th><th>Adapter</th><th>Dist</th><th>Time</th></tr>
+          </thead>
+          <tbody id="liveLogBody">
+            <tr><td colspan="6" style="color: var(--muted);">Awaiting live requests...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let lastTrace = null;
+
+    async function refreshLiveState() {
+      const res = await fetch('/api/live-state');
+      const data = await res.json();
+      const lm = data.live_metrics;
+
+      document.getElementById('deviceBadge').textContent = `LIVE // ${data.device.toUpperCase()} (${data.num_adapters} ADAPTERS)`;
+      document.getElementById('liveTotal').textContent = lm.total_inferences;
+      document.getElementById('liveSplit').textContent = `${lm.in_dist_count} In-Dist | ${lm.ood_alert_count} Shift Alerts`;
+      document.getElementById('liveLat').textContent = lm.total_inferences > 0 ? `${lm.rolling_latency_ms} ms` : 'Ready';
+      document.getElementById('liveTau').textContent = data.drift_threshold_tau;
+
+      // Render 10 Orthogonal LoRA adapter cells dynamically
+      const grid = document.getElementById('adapterGrid');
+      grid.innerHTML = '';
+      (lm.adapter_usage_counts || []).forEach((count, idx) => {
+        const isWinner = lastTrace && !lastTrace.ood_flagged && lastTrace.routed_adapter_id === idx;
+        const isCand = lastTrace && (lastTrace.candidate_adapters || []).includes(idx);
+        const cls = isWinner ? 'adapter-cell fired' : (isCand ? 'adapter-cell candidate' : 'adapter-cell');
+        grid.innerHTML += `
+          <div class="${cls}">
+            <div style="font-size:0.7rem; color:var(--muted);">LoRA #${idx}</div>
+            <div style="font-size:0.95rem; font-weight:700; margin:2px 0;">${count} hits</div>
+            <div style="font-size:0.66rem; color:var(--accent);">cls ${idx*10}-${idx*10+9}</div>
+          </div>`;
+      });
+
+      // Render real-time event log
+      const tbody = document.getElementById('liveLogBody');
+      if (!lm.live_event_log || lm.live_event_log.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color: var(--muted);">Awaiting live requests...</td></tr>';
+      } else {
+        tbody.innerHTML = '';
+        lm.live_event_log.forEach(ev => {
+          tbody.innerHTML += `
+            <tr>
+              <td>#${ev.id}</td>
+              <td title="${ev.source}">${ev.source.slice(0, 18)}</td>
+              <td class="${ev.is_ood ? 'pill-ood' : 'pill-ok'}">${ev.label}</td>
+              <td>${ev.adapter}</td>
+              <td>${ev.ood_dist}</td>
+              <td>${ev.latency_ms}ms</td>
+            </tr>`;
+        });
+      }
+    }
+
+    function updatePipelineVisuals(res) {
+      lastTrace = res;
+      ['stage1', 'stage2', 'stage3', 'stage4'].forEach(id => {
+        document.getElementById(id).className = 'stage-box active';
+      });
+      if (res.ood_flagged) {
+        document.getElementById('stage2').className = 'stage-box alert';
+      }
+
+      document.getElementById('s1Metric').textContent = `192-D Vec Extracted (${res.stage_timings_ms.vit_backbone} ms)`;
+      document.getElementById('s2Metric').textContent = `Dist: ${res.ood_distance} vs ${res.ood_threshold} (${res.ood_flagged ? 'SHIFT!' : 'OK'})`;
+      document.getElementById('s3Metric').textContent = `Top-3 Adapters: [${res.candidate_adapters.join(', ')}]`;
+      document.getElementById('s4Metric').textContent = res.ood_flagged
+        ? 'Trigger New Adapter Spawn'
+        : `Adapter ${res.routed_adapter_id} -> ${res.predicted_label} (${(res.confidence * 100).toFixed(1)}%)`;
+
+      const banner = document.getElementById('explainBanner');
+      banner.className = res.ood_flagged ? 'explain-banner ood' : 'explain-banner';
+      banner.textContent = res.plain_english_explanation;
+
+      const bars = document.getElementById('top5Bars');
+      bars.innerHTML = '';
+      (res.top5_predictions || []).forEach(item => {
+        bars.innerHTML += `
+          <div class="bar-row">
+            <div class="bar-label">${item.label} <span style="color:var(--muted)">(A${item.adapter_id})</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.max(item.probability_pct, 2)}%"></div></div>
+            <div class="bar-num">${item.probability_pct.toFixed(1)}%</div>
+          </div>`;
+      });
+    }
+
+    async function handleUpload(file) {
+      if (!file) return;
+      const img = document.getElementById('previewImg');
+      img.src = URL.createObjectURL(file);
+      img.style.display = 'block';
+
+      const form = new FormData();
+      form.append('file', file, file.name);
+      const r = await fetch('/api/predict', { method: 'POST', body: form });
+      const res = await r.json();
+      updatePipelineVisuals(res);
+      await refreshLiveState();
+    }
+
+    async function runProbe(mode) {
+      document.getElementById('previewImg').style.display = 'none';
+      const r = await fetch(`/api/simulate-probe/${mode}`, { method: 'POST' });
+      const res = await r.json();
+      updatePipelineVisuals(res);
+      await refreshLiveState();
+    }
+
+    async function runBurstStream() {
+      const sequence = ['in_dist', 'in_dist', 'in_dist', 'ood_shift', 'ood_shift', 'in_dist'];
+      for (const mode of sequence) {
+        await runProbe(mode);
+        await new Promise(resolve => setTimeout(resolve, 350));
+      }
+    }
+
+    async function resetStats() {
+      await fetch('/api/reset-stats', { method: 'POST' });
+      lastTrace = null;
+      await refreshLiveState();
+    }
+
+    refreshLiveState();
+  </script>
+</body>
+</html>
